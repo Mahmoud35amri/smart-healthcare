@@ -23,6 +23,8 @@ x-otel: &otel
   OTEL_METRICS_EXPORTER: none
   OTEL_LOGS_EXPORTER: none
   OTEL_NODE_ENABLED_INSTRUMENTATIONS: http,express,grpc,pg,graphql,undici
+  # Pas de détecteurs cloud (aws, gcp, azure...) : ils interrogent des serveurs de métadonnées à chaque démarrage.
+  OTEL_NODE_RESOURCE_DETECTORS: env,host,os,process,serviceinstance,container
 
 x-db: &db
   postgres:

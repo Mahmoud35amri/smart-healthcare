@@ -33,6 +33,8 @@ spec:
             - { name: DATABASE_URL, value: "postgres://cnam:$(DB_PASSWORD)@postgres:5432/cnam" }
           # Prêt = base joignable (/health) ; vivant = processus qui écoute (une panne de la base ne le redémarre pas).
           readinessProbe: { httpGet: { path: /health, port: 8001 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 8001 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 8001 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

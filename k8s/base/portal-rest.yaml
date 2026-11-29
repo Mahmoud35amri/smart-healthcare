@@ -34,6 +34,8 @@ spec:
             - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: PORTAL_DB_PASSWORD } } }
             - { name: DATABASE_URL, value: "postgres://portal:$(DB_PASSWORD)@postgres:5432/portal" }
           readinessProbe: { httpGet: { path: /health, port: 8002 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 8002 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 8002 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

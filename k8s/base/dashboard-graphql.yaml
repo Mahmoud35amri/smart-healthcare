@@ -37,6 +37,8 @@ spec:
             - { name: ASSISTANT_URL, value: "http://assistant-ai:8005" }
             - { name: GRAPHIQL_ENDPOINT, value: /api/graphql }
           readinessProbe: { httpGet: { path: /health, port: 8003 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 8003 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 8003 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

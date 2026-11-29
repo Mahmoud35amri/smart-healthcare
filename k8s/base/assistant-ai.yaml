@@ -32,6 +32,8 @@ spec:
             - { name: GEMINI_API_KEY, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: GEMINI_API_KEY, optional: true } } }
             - { name: GEMINI_MODEL, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: GEMINI_MODEL, optional: true } } }
           readinessProbe: { httpGet: { path: /health, port: 8005 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 8005 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 8005 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

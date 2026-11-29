@@ -32,6 +32,8 @@ spec:
             - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: TELEMETRY_DB_PASSWORD } } }
             - { name: DATABASE_URL, value: "postgres://telemetry:$(DB_PASSWORD)@postgres:5432/telemetry" }
           readinessProbe: { tcpSocket: { port: 50051 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 50051 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 50051 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

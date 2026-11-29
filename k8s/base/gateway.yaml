@@ -40,6 +40,8 @@ spec:
             - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: JWT_SECRET, optional: true } } }
           # /api/health interroge tous les services : trop coûteux pour une sonde, le port suffit.
           readinessProbe: { tcpSocket: { port: 3000 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 3000 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 3000 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }

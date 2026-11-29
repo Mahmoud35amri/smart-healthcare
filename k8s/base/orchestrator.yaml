@@ -41,6 +41,8 @@ spec:
             - { name: GRAPHQL_URL, value: "http://dashboard-graphql:8003/graphql" }
             - { name: ASSISTANT_URL, value: "http://assistant-ai:8005" }
           readinessProbe: { httpGet: { path: /health, port: 8004 }, periodSeconds: 5 }
+          # Démarrage lent toléré (base de données, nœud chargé) : la liveness ne commence qu'après le premier succès.
+          startupProbe: { tcpSocket: { port: 8004 }, periodSeconds: 5, failureThreshold: 60 }
           livenessProbe: { tcpSocket: { port: 8004 }, periodSeconds: 10, failureThreshold: 6 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
