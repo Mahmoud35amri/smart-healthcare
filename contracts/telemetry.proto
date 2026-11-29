@@ -1,0 +1,161 @@
+// Service 4 — Télémétrie médicale & alertes urgence temps réel (gRPC)
+// Contrat partagé par : capteurs IoT, service télémétrie, orchestrateur, gateway, dashboard GraphQL.
+syntax = "proto3";
+
+package healthcare.telemetry.v1;
+
+service Telemetry {
+  // Bidirectionnel : le capteur IoT pousse ses mesures, la centrale lui renvoie des commandes.
+  rpc Connect(stream VitalSign) returns (stream DeviceCommand);
+
+  // Flux serveur : mesures enrichies (score NEWS2) + alertes, pour les postes de surveillance.
+  rpc Watch(WatchRequest) returns (stream TelemetryEvent);
+
+  // Flux serveur : alertes prioritaires uniquement (consommé par l'orchestrateur).
+  rpc SubscribeAlerts(AlertSubscription) returns (stream Alert);
+
+  // Unaire : dernière mesure + évaluation du risque de chaque patient.
+  rpc GetSnapshot(SnapshotRequest) returns (Snapshot);
+
+  // Unaire : historique des alertes.
+  rpc ListAlerts(ListAlertsRequest) returns (AlertList);
+
+  // Unaire : démonstration — injecte un scénario clinique dans un capteur connecté.
+  rpc TriggerScenario(ScenarioRequest) returns (ScenarioAck);
+}
+
+enum Consciousness {
+  CONSCIOUSNESS_ALERT = 0;
+  CONSCIOUSNESS_CONFUSED = 1;
+  CONSCIOUSNESS_VOICE = 2;
+  CONSCIOUSNESS_PAIN = 3;
+  CONSCIOUSNESS_UNRESPONSIVE = 4;
+}
+
+// Niveaux de risque clinique NEWS2 (Royal College of Physicians, 2017).
+enum RiskLevel {
+  RISK_UNKNOWN = 0;
+  RISK_LOW = 1;
+  RISK_LOW_MEDIUM = 2;
+  RISK_MEDIUM = 3;
+  RISK_HIGH = 4;
+}
+
+enum Severity {
+  SEVERITY_INFO = 0;
+  SEVERITY_WARNING = 1;
+  SEVERITY_CRITICAL = 2;
+}
+
+enum AlertType {
+  ALERT_TYPE_UNSPECIFIED = 0;
+  ALERT_TYPE_CARDIAC_ARREST = 1;
+  ALERT_TYPE_TACHYCARDIA = 2;
+  ALERT_TYPE_BRADYCARDIA = 3;
+  ALERT_TYPE_HYPOXEMIA = 4;
+  ALERT_TYPE_RESPIRATORY_DISTRESS = 5;
+  ALERT_TYPE_FALL = 6;
+  ALERT_TYPE_HYPERTHERMIA = 7;
+  ALERT_TYPE_HYPOTENSION = 8;
+  ALERT_TYPE_EARLY_WARNING_SCORE = 9;
+}
+
+enum Scenario {
+  SCENARIO_NORMAL = 0;
+  SCENARIO_CARDIAC_ARREST = 1;
+  SCENARIO_RESPIRATORY_DISTRESS = 2;
+  SCENARIO_FALL = 3;
+  SCENARIO_SEPSIS = 4;
+}
+
+// Mesure envoyée chaque seconde par un capteur porté par le patient.
+message VitalSign {
+  string patient_id = 1;
+  string device_id = 2;
+  int64 timestamp = 3;            // epoch, millisecondes
+  double heart_rate = 4;          // battements/min (0 = non mesurable : FV, asystolie)
+  double spo2 = 5;                // saturation en oxygène, %
+  double respiratory_rate = 6;    // cycles/min
+  double temperature = 7;         // °C
+  int32 systolic_bp = 8;          // mmHg
+  int32 diastolic_bp = 9;         // mmHg
+  double accel_magnitude = 10;    // g — détection de chute
+  Consciousness consciousness = 11;
+  repeated sint32 ecg_uv = 12;    // tracé ECG brut en microvolts (packed + zigzag : ~2 octets/échantillon)
+  int32 ecg_sample_rate = 13;     // Hz
+}
+
+message DeviceCommand {
+  enum Type {
+    TYPE_UNSPECIFIED = 0;
+    ACK = 1;
+    SET_SCENARIO = 2;
+  }
+  Type type = 1;
+  Scenario scenario = 2;
+  string message = 3;
+}
+
+message Assessment {
+  int32 news2 = 1;
+  RiskLevel risk = 2;
+}
+
+message VitalFrame {
+  VitalSign vitals = 1;
+  Assessment assessment = 2;
+}
+
+message Alert {
+  string id = 1;
+  string patient_id = 2;
+  AlertType type = 3;
+  Severity severity = 4;
+  string message = 5;
+  int64 timestamp = 6;
+  Assessment assessment = 7;
+  VitalSign vitals = 8;           // instantané, sans tracé ECG
+}
+
+message TelemetryEvent {
+  oneof payload {
+    VitalFrame frame = 1;
+    Alert alert = 2;
+  }
+}
+
+message WatchRequest {
+  repeated string patient_ids = 1;  // vide = tous les patients
+  bool include_ecg = 2;
+}
+
+message AlertSubscription {
+  Severity min_severity = 1;
+}
+
+message SnapshotRequest {
+  repeated string patient_ids = 1;  // vide = tous les patients
+}
+
+message Snapshot {
+  repeated VitalFrame frames = 1;
+}
+
+message ListAlertsRequest {
+  string patient_id = 1;            // vide = tous les patients
+  int32 limit = 2;
+}
+
+message AlertList {
+  repeated Alert alerts = 1;
+}
+
+message ScenarioRequest {
+  string patient_id = 1;
+  Scenario scenario = 2;
+}
+
+message ScenarioAck {
+  bool accepted = 1;
+  string message = 2;
+}

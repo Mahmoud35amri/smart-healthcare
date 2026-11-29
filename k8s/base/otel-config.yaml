@@ -1,0 +1,13 @@
+# Traçage OpenTelemetry sans code, commun à tous les services Node (équivalent de x-otel dans docker-compose.yml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel
+data:
+  NODE_OPTIONS: --import @opentelemetry/auto-instrumentations-node/register --import /app/shared/otel-shutdown.mjs
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_NODE_ENABLED_INSTRUMENTATIONS: http,express,grpc,pg,graphql,undici

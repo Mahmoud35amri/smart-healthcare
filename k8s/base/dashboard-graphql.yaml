@@ -1,0 +1,43 @@
+# Tableau de bord médecin (GraphQL), base « dashboard ».
+# Un seul réplica : les souscriptions sont diffusées en mémoire (un second pod ne verrait pas les fiches publiées sur le premier).
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard-graphql
+spec:
+  selector: { app: dashboard-graphql }
+  ports: [{ name: http, port: 8003 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard-graphql
+  labels: { app: dashboard-graphql }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: dashboard-graphql } }
+  template:
+    metadata: { labels: { app: dashboard-graphql } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: dashboard-graphql
+          image: smart-healthcare-dashboard-graphql:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8003 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: dashboard-graphql }
+            - { name: PORT, value: "8003" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: DASHBOARD_DB_PASSWORD } } }
+            - { name: DATABASE_URL, value: "postgres://dashboard:$(DB_PASSWORD)@postgres:5432/dashboard" }
+            - { name: TELEMETRY_ADDR, value: "telemetry-grpc:50051" }
+            - { name: PORTAL_URL, value: "http://portal-rest:8002" }
+            - { name: ASSISTANT_URL, value: "http://assistant-ai:8005" }
+            - { name: GRAPHIQL_ENDPOINT, value: /api/graphql }
+          readinessProbe: { httpGet: { path: /health, port: 8003 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8003 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

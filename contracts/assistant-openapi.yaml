@@ -1,0 +1,149 @@
+openapi: 3.0.3
+info:
+  title: Assistant clinique IA
+  version: 1.0.0
+  description: |
+    Service 5 (REST, interne) — synthèses cliniques de régulation générées par un LLM (Google Gemini).
+    Les données envoyées au LLM sont **pseudonymisées** (ni nom, ni CIN, ni adresse) et la sortie du modèle
+    est validée avant usage. Sans clé API, en cas de délai dépassé ou de sortie invalide, le service répond
+    avec une synthèse **déterministe par règles** (`source: RULES`) : il ne tombe jamais en erreur pour cela.
+servers:
+  - url: http://assistant-ai:8005
+    description: Réseau interne (appelé par l'orchestrateur et le service GraphQL)
+
+paths:
+  /v1/interventions/summary:
+    post:
+      summary: Synthèse de régulation pour une fiche d'intervention d'urgence
+      operationId: summarizeIntervention
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InterventionContext' }
+      responses:
+        '200':
+          description: Synthèse
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /v1/patients/briefing:
+    post:
+      summary: Synthèse du dossier d'un patient télésuivi
+      operationId: briefPatient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientContext' }
+      responses:
+        '200':
+          description: Synthèse
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+components:
+  responses:
+    BadRequest:
+      description: Contexte invalide (RFC 7807)
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+
+  schemas:
+    Patient:
+      type: object
+      required: [age, sex, department]
+      additionalProperties: false
+      properties:
+        age: { type: integer, minimum: 0, maximum: 120 }
+        sex: { type: string, enum: [M, F] }
+        department: { type: string, maxLength: 40 }
+        pathologies:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              code: { type: string, maxLength: 12 }
+              label: { type: string, maxLength: 120 }
+              since: { type: string, maxLength: 12 }
+        treatment:
+          type: array
+          maxItems: 15
+          items:
+            type: object
+            properties:
+              name: { type: string, maxLength: 80 }
+              dosage: { type: string, maxLength: 60 }
+              frequency: { type: string, maxLength: 60 }
+        allergies:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 80 }
+
+    Vitals:
+      type: object
+      nullable: true
+      properties:
+        heartRate: { type: number }
+        spo2: { type: number }
+        respiratoryRate: { type: number }
+        temperature: { type: number }
+        systolicBp: { type: integer }
+        diastolicBp: { type: integer }
+        consciousness: { type: string }
+        measuredAt: { type: string }
+
+    InterventionContext:
+      type: object
+      required: [severity, alertType, alertMessage, news2, patient]
+      additionalProperties: false
+      properties:
+        severity: { type: string, enum: [WARNING, CRITICAL] }
+        alertType: { type: string, maxLength: 40 }
+        alertMessage: { type: string, maxLength: 300 }
+        news2: { type: integer, minimum: 0, maximum: 20 }
+        vitals: { $ref: '#/components/schemas/Vitals' }
+        patient: { $ref: '#/components/schemas/Patient' }
+        coverage: { type: string, maxLength: 200 }
+        response: { type: string, maxLength: 200 }
+
+    PatientContext:
+      type: object
+      required: [patient]
+      additionalProperties: false
+      properties:
+        patient: { $ref: '#/components/schemas/Patient' }
+        vitals: { $ref: '#/components/schemas/Vitals' }
+        risk:
+          type: object
+          properties:
+            news2: { type: integer, nullable: true }
+            level: { type: string }
+        alerts:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 300 }
+
+    Summary:
+      type: object
+      properties:
+        text: { type: string, description: 2 à 4 phrases en français }
+        priority: { type: string, enum: [P1, P2, P3] }
+        actions:
+          type: array
+          maxItems: 4
+          items: { type: string }
+        source: { type: string, enum: [LLM, RULES] }
+        model: { type: string, nullable: true }
+        generatedAt: { type: string, format: date-time }

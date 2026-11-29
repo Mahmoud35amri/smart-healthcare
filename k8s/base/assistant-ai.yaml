@@ -1,0 +1,38 @@
+# Assistant clinique IA (REST → Gemini). Sans GEMINI_API_KEY, il bascule sur les règles cliniques.
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistant-ai
+spec:
+  selector: { app: assistant-ai }
+  ports: [{ name: http, port: 8005 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistant-ai
+  labels: { app: assistant-ai }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: assistant-ai } }
+  template:
+    metadata: { labels: { app: assistant-ai } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: assistant-ai
+          image: smart-healthcare-assistant-ai:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8005 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: assistant-ai }
+            - { name: PORT, value: "8005" }
+            - { name: GEMINI_API_KEY, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: GEMINI_API_KEY, optional: true } } }
+            - { name: GEMINI_MODEL, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: GEMINI_MODEL, optional: true } } }
+          readinessProbe: { httpGet: { path: /health, port: 8005 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8005 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

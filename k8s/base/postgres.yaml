@@ -1,0 +1,56 @@
+# PostgreSQL : une base et un rôle par service (database per service), volume persistant.
+# Le script d'initialisation (ConfigMap postgres-init) et les mots de passe (Secret smart-healthcare-env)
+# sont créés par les scripts de déploiement (k8s/deploy.sh, k8s/production/deploy.sh) à partir de infra/postgres/ et de .env.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels: { app: postgres }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: POSTGRES_PASSWORD } } }
+            - { name: CNAM_DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: CNAM_DB_PASSWORD } } }
+            - { name: PORTAL_DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: PORTAL_DB_PASSWORD } } }
+            - { name: DASHBOARD_DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: DASHBOARD_DB_PASSWORD } } }
+            - { name: TELEMETRY_DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: TELEMETRY_DB_PASSWORD } } }
+            - { name: ORCHESTRATOR_DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: ORCHESTRATOR_DB_PASSWORD } } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          readinessProbe:
+            # TCP forcé : pendant l'initialisation, le serveur temporaire n'écoute que sur le socket local.
+            exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres] }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 5432 }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: init
+          configMap: { name: postgres-init, defaultMode: 0555 }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }

@@ -1,0 +1,38 @@
+# Télémétrie & alertes (gRPC). Un seul réplica : les flux des capteurs et des abonnés vivent en mémoire.
+apiVersion: v1
+kind: Service
+metadata:
+  name: telemetry-grpc
+spec:
+  selector: { app: telemetry-grpc }
+  ports: [{ name: grpc, port: 50051 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry-grpc
+  labels: { app: telemetry-grpc }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: telemetry-grpc } }
+  template:
+    metadata: { labels: { app: telemetry-grpc } }
+    spec:
+      shareProcessNamespace: true # Node n'est pas le PID 1, comme avec init: true sous docker compose
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: telemetry-grpc
+          image: smart-healthcare-telemetry-grpc:latest
+          imagePullPolicy: Never # image chargée dans le nœud par le script de déploiement (aucun registre)
+          ports: [{ containerPort: 50051 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: telemetry-grpc }
+            - { name: PORT, value: "50051" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: TELEMETRY_DB_PASSWORD } } }
+            - { name: DATABASE_URL, value: "postgres://telemetry:$(DB_PASSWORD)@postgres:5432/telemetry" }
+          readinessProbe: { tcpSocket: { port: 50051 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 50051 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

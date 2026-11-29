@@ -1,0 +1,186 @@
+# Plateforme Smart Healthcare — 5 services (SOAP, REST, GraphQL, gRPC, IA), capteurs IoT, orchestrateur,
+# API Gateway, client web, PostgreSQL (une base par service) et Jaeger (traçage distribué).
+# Exposés sur l'hôte : client web (8088), gateway (3000), Jaeger UI (16686), PostgreSQL en local uniquement (5433).
+# Les secrets viennent du fichier .env (voir .env.example).
+name: smart-healthcare
+
+x-node: &node
+  init: true
+  restart: unless-stopped
+
+x-health: &health
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 5s
+
+# Traçage OpenTelemetry sans code : l'auto-instrumentation est chargée au démarrage de Node.
+x-otel: &otel
+  NODE_OPTIONS: --import @opentelemetry/auto-instrumentations-node/register --import /app/shared/otel-shutdown.mjs
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_NODE_ENABLED_INSTRUMENTATIONS: http,express,grpc,pg,graphql,undici
+
+x-db: &db
+  postgres:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      CNAM_DB_PASSWORD: ${CNAM_DB_PASSWORD:?définir CNAM_DB_PASSWORD dans .env}
+      PORTAL_DB_PASSWORD: ${PORTAL_DB_PASSWORD:?définir PORTAL_DB_PASSWORD dans .env}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?définir DASHBOARD_DB_PASSWORD dans .env}
+      TELEMETRY_DB_PASSWORD: ${TELEMETRY_DB_PASSWORD:?définir TELEMETRY_DB_PASSWORD dans .env}
+      ORCHESTRATOR_DB_PASSWORD: ${ORCHESTRATOR_DB_PASSWORD:?définir ORCHESTRATOR_DB_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      <<: *health
+      # TCP forcé : pendant l'initialisation, le serveur temporaire n'écoute que sur le socket local.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.22.0
+    restart: unless-stopped
+    ports: ["16686:16686"]
+
+  telemetry-grpc:
+    <<: *node
+    build: { context: ., dockerfile: services/telemetry-grpc/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: telemetry-grpc
+      PORT: "50051"
+      DATABASE_URL: postgres://telemetry:${TELEMETRY_DB_PASSWORD}@postgres:5432/telemetry
+    depends_on: *db
+
+  iot-sensors:
+    <<: *node
+    build: { context: ., dockerfile: services/iot-sensors/Dockerfile }
+    environment:
+      TELEMETRY_ADDR: telemetry-grpc:50051
+    depends_on: [telemetry-grpc]
+
+  insurance-soap:
+    <<: *node
+    build: { context: ., dockerfile: services/insurance-soap/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: insurance-soap
+      PORT: "8001"
+      DATABASE_URL: postgres://cnam:${CNAM_DB_PASSWORD}@postgres:5432/cnam
+    depends_on: *db
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8001/health"]
+
+  portal-rest:
+    <<: *node
+    build: { context: ., dockerfile: services/portal-rest/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: portal-rest
+      PORT: "8002"
+      DATABASE_URL: postgres://portal:${PORTAL_DB_PASSWORD}@postgres:5432/portal
+      AMBULANCE_TIME_SCALE: "6"
+    depends_on: *db
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8002/health"]
+
+  assistant-ai:
+    <<: *node
+    build: { context: ., dockerfile: services/assistant-ai/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: assistant-ai
+      PORT: "8005"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8005/health"]
+
+  dashboard-graphql:
+    <<: *node
+    build: { context: ., dockerfile: services/dashboard-graphql/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: dashboard-graphql
+      PORT: "8003"
+      DATABASE_URL: postgres://dashboard:${DASHBOARD_DB_PASSWORD}@postgres:5432/dashboard
+      TELEMETRY_ADDR: telemetry-grpc:50051
+      PORTAL_URL: http://portal-rest:8002
+      ASSISTANT_URL: http://assistant-ai:8005
+      GRAPHIQL_ENDPOINT: /api/graphql
+    depends_on: *db
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8003/health"]
+
+  orchestrator:
+    <<: *node
+    build: { context: ., dockerfile: services/orchestrator/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: orchestrator
+      PORT: "8004"
+      # Un service arrêté fait traîner les résolutions DNS (getaddrinfo, pool libuv de 4 threads par défaut) :
+      # sans marge, elles retardent les appels vers les services sains pendant une panne.
+      UV_THREADPOOL_SIZE: "16"
+      DATABASE_URL: postgres://orchestrator:${ORCHESTRATOR_DB_PASSWORD}@postgres:5432/orchestrator
+      TELEMETRY_ADDR: telemetry-grpc:50051
+      SOAP_URL: http://insurance-soap:8001/ws/dossier-cnam
+      PORTAL_URL: http://portal-rest:8002
+      GRAPHQL_URL: http://dashboard-graphql:8003/graphql
+      ASSISTANT_URL: http://assistant-ai:8005
+    depends_on:
+      postgres: { condition: service_healthy }
+      telemetry-grpc: { condition: service_started }
+      insurance-soap: { condition: service_started }
+      portal-rest: { condition: service_started }
+      dashboard-graphql: { condition: service_started }
+      assistant-ai: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:8004/health"]
+
+  gateway:
+    <<: *node
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: gateway
+      PORT: "3000"
+      SOAP_URL: http://insurance-soap:8001
+      PORTAL_URL: http://portal-rest:8002
+      GRAPHQL_URL: http://dashboard-graphql:8003
+      ORCHESTRATOR_URL: http://orchestrator:8004
+      ASSISTANT_URL: http://assistant-ai:8005
+      JAEGER_URL: http://jaeger:16686
+      JAEGER_PUBLIC_URL: http://localhost:16686
+      TELEMETRY_ADDR: telemetry-grpc:50051
+      JWT_SECRET: ${JWT_SECRET:-}
+    ports: ["3000:3000"]
+    depends_on: [insurance-soap, portal-rest, dashboard-graphql, orchestrator, telemetry-grpc, assistant-ai]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports: ["${WEB_PORT:-8088}:80"] # 8080 est souvent pris (Oracle XE, Tomcat, Jenkins)
+    depends_on: [gateway]
+
+volumes:
+  pgdata:

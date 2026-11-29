@@ -1,0 +1,39 @@
+# Dossier patient & CNAM (SOAP), base « cnam ».
+apiVersion: v1
+kind: Service
+metadata:
+  name: insurance-soap
+spec:
+  selector: { app: insurance-soap }
+  ports: [{ name: http, port: 8001 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insurance-soap
+  labels: { app: insurance-soap }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: insurance-soap } }
+  template:
+    metadata: { labels: { app: insurance-soap } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: insurance-soap
+          image: smart-healthcare-insurance-soap:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8001 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: insurance-soap }
+            - { name: PORT, value: "8001" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: CNAM_DB_PASSWORD } } }
+            - { name: DATABASE_URL, value: "postgres://cnam:$(DB_PASSWORD)@postgres:5432/cnam" }
+          # Prêt = base joignable (/health) ; vivant = processus qui écoute (une panne de la base ne le redémarre pas).
+          readinessProbe: { httpGet: { path: /health, port: 8001 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8001 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

@@ -1,0 +1,23 @@
+# Capteurs IoT virtuels : client gRPC bidirectionnel, aucun port exposé.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iot-sensors
+  labels: { app: iot-sensors }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: iot-sensors } }
+  template:
+    metadata: { labels: { app: iot-sensors } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: iot-sensors
+          image: smart-healthcare-iot-sensors:latest
+          imagePullPolicy: Never
+          env:
+            - { name: TELEMETRY_ADDR, value: "telemetry-grpc:50051" }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }

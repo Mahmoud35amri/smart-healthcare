@@ -1,0 +1,47 @@
+# Orchestrateur du workflow d'urgence, base « orchestrator ».
+# Un seul réplica : chaque pod s'abonne au flux d'alertes gRPC, deux pods lanceraient chaque workflow deux fois.
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+spec:
+  selector: { app: orchestrator }
+  ports: [{ name: http, port: 8004 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  labels: { app: orchestrator }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # jamais deux orchestrateurs abonnés en même temps, même pendant une mise à jour
+  selector: { matchLabels: { app: orchestrator } }
+  template:
+    metadata: { labels: { app: orchestrator } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: orchestrator
+          image: smart-healthcare-orchestrator:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8004 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: orchestrator }
+            - { name: PORT, value: "8004" }
+            # Un service arrêté fait traîner les résolutions DNS (pool libuv de 4 threads par défaut).
+            - { name: UV_THREADPOOL_SIZE, value: "16" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: ORCHESTRATOR_DB_PASSWORD } } }
+            - { name: DATABASE_URL, value: "postgres://orchestrator:$(DB_PASSWORD)@postgres:5432/orchestrator" }
+            - { name: TELEMETRY_ADDR, value: "telemetry-grpc:50051" }
+            - { name: SOAP_URL, value: "http://insurance-soap:8001/ws/dossier-cnam" }
+            - { name: PORTAL_URL, value: "http://portal-rest:8002" }
+            - { name: GRAPHQL_URL, value: "http://dashboard-graphql:8003/graphql" }
+            - { name: ASSISTANT_URL, value: "http://assistant-ai:8005" }
+          readinessProbe: { httpGet: { path: /health, port: 8004 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8004 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

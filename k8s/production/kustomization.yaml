@@ -1,0 +1,34 @@
+# Production : k3s sur la VM Oracle Cloud (ARM, 1 cœur partagé), https://health.mahmoudamri.me.
+# Mêmes manifestes que kind, plus l'entrée HTTPS ; appliqué par k8s/production/deploy.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: smart-healthcare
+resources:
+  - ../base
+  - ingress.yaml
+patches:
+  # Le client web est servi par l'Ingress (Traefik) : plus de NodePort.
+  - target: { kind: Service, name: web }
+    patch: |-
+      - { op: replace, path: /spec/type, value: ClusterIP }
+      - { op: remove, path: /spec/ports/0/nodePort }
+  # Jaeger reste privé (le pare-feu ne laisse passer que 22, 80 et 443) : tunnel SSH vers le NodePort 30687,
+  # 30686 étant déjà pris sur ce nœud.
+  - target: { kind: Service, name: jaeger }
+    patch: |-
+      - { op: replace, path: /spec/ports/0/nodePort, value: 30687 }
+  # Un seul cœur partagé avec d'autres services : petites réservations (l'usage réel au repos est de quelques millicœurs)
+  # et un plafond, pour qu'aucun pod ne puisse accaparer le cœur entier.
+  - target: { kind: Deployment }
+    patch: |-
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 10m }
+      - { op: add, path: /spec/template/spec/containers/0/resources/limits/cpu, value: 500m }
+  # Derrière Traefik puis nginx (2 proxys) ; cookie de session réservé à HTTPS.
+  - target: { kind: Deployment, name: gateway }
+    patch: |-
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: TRUST_PROXY_HOPS, value: "2" } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: COOKIE_SECURE, value: "true" } }
+  # Pod Security : aucun pod privilégié, aucun accès à l'hôte.
+  - target: { kind: Namespace }
+    patch: |-
+      - { op: add, path: /metadata/labels, value: { pod-security.kubernetes.io/enforce: baseline } }

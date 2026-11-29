@@ -1,0 +1,46 @@
+# API Gateway : point d'entrée unique, joint par nginx (pod web) via le Service « gateway ».
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector: { app: gateway }
+  ports: [{ name: http, port: 3000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels: { app: gateway }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: gateway } }
+  template:
+    metadata: { labels: { app: gateway } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: gateway
+          image: smart-healthcare-gateway:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 3000 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: gateway }
+            - { name: PORT, value: "3000" }
+            - { name: SOAP_URL, value: "http://insurance-soap:8001" }
+            - { name: PORTAL_URL, value: "http://portal-rest:8002" }
+            - { name: GRAPHQL_URL, value: "http://dashboard-graphql:8003" }
+            - { name: ORCHESTRATOR_URL, value: "http://orchestrator:8004" }
+            - { name: ASSISTANT_URL, value: "http://assistant-ai:8005" }
+            - { name: JAEGER_URL, value: "http://jaeger:16686" }
+            - { name: JAEGER_PUBLIC_URL, value: "http://localhost:16687" }
+            - { name: TELEMETRY_ADDR, value: "telemetry-grpc:50051" }
+            - { name: JWT_SECRET, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: JWT_SECRET, optional: true } } }
+          # /api/health interroge tous les services : trop coûteux pour une sonde, le port suffit.
+          readinessProbe: { tcpSocket: { port: 3000 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 3000 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

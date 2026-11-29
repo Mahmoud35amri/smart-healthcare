@@ -1,0 +1,20 @@
+{
+    "name": "insurance-soap",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "start": "node src/server.js",
+        "test": "node --test"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "@opentelemetry/api": "^1.10.0",
+        "@opentelemetry/auto-instrumentations-node": "^0.83.1",
+        "express": "^5.3.0",
+        "pg": "^8.23.1",
+        "soap": "^1.14.2"
+    }
+}

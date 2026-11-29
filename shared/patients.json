@@ -1,0 +1,204 @@
+[
+  {
+    "id": "PAT-1001",
+    "firstName": "Mohamed",
+    "lastName": "Ben Salah",
+    "birthDate": "1958-03-14",
+    "sex": "M",
+    "cin": "04512378",
+    "bloodGroup": "A+",
+    "phone": "+216 98 123 456",
+    "email": "m.bensalah@example.tn",
+    "address": { "street": "12 Rue de Marseille", "city": "Tunis", "postalCode": "1000" },
+    "location": { "lat": 36.8008, "lng": 10.1815 },
+    "emergencyContact": { "name": "Sonia Ben Salah", "phone": "+216 97 654 321", "relation": "Épouse" },
+    "cnam": {
+      "matricule": "1958031412/07",
+      "vignette": "VGN-584120",
+      "regime": "FILIERE_PUBLIQUE",
+      "dateFinDroits": "2028-12-31",
+      "apci": [{ "code": "APCI-11", "libelle": "Insuffisance cardiaque" }]
+    },
+    "allergies": ["Pénicilline"],
+    "medicalHistory": ["Infarctus du myocarde (2019)", "Hypertension artérielle depuis 2012"],
+    "attendingDoctorId": "DOC-01",
+    "department": "CARDIOLOGIE",
+    "pathologies": [
+      { "code": "I50.0", "label": "Insuffisance cardiaque congestive", "since": "2019-06-02" },
+      { "code": "I10", "label": "Hypertension artérielle essentielle", "since": "2012-01-10" }
+    ],
+    "treatment": [
+      { "name": "Bisoprolol", "dosage": "5 mg", "frequency": "1 fois/jour" },
+      { "name": "Furosémide", "dosage": "40 mg", "frequency": "1 fois/jour" },
+      { "name": "Ramipril", "dosage": "5 mg", "frequency": "1 fois/jour" }
+    ],
+    "baseline": { "heartRate": 78, "spo2": 96, "respiratoryRate": 16, "temperature": 36.8, "systolicBp": 138, "diastolicBp": 86, "consciousness": "CONSCIOUSNESS_ALERT" }
+  },
+  {
+    "id": "PAT-1002",
+    "firstName": "Fatma",
+    "lastName": "Trabelsi",
+    "birthDate": "1970-09-22",
+    "sex": "F",
+    "cin": "06871234",
+    "bloodGroup": "O+",
+    "phone": "+216 22 410 887",
+    "email": "fatma.trabelsi@example.tn",
+    "address": { "street": "45 Avenue Habib Bourguiba", "city": "Ariana", "postalCode": "2080" },
+    "location": { "lat": 36.8665, "lng": 10.1647 },
+    "emergencyContact": { "name": "Rim Trabelsi", "phone": "+216 23 118 905", "relation": "Fille" },
+    "cnam": {
+      "matricule": "1970092208/03",
+      "vignette": "VGN-771045",
+      "regime": "FILIERE_PRIVEE",
+      "dateFinDroits": "2028-06-30",
+      "apci": []
+    },
+    "allergies": [],
+    "medicalHistory": ["Tabagisme sevré (2015)", "Exacerbation de BPCO hospitalisée (2024)"],
+    "attendingDoctorId": "DOC-02",
+    "department": "PNEUMOLOGIE",
+    "pathologies": [
+      { "code": "J44.9", "label": "Bronchopneumopathie chronique obstructive (BPCO)", "since": "2016-02-11" }
+    ],
+    "treatment": [
+      { "name": "Tiotropium", "dosage": "18 µg", "frequency": "1 inhalation/jour" },
+      { "name": "Salbutamol", "dosage": "100 µg", "frequency": "Si besoin" }
+    ],
+    "baseline": { "heartRate": 84, "spo2": 93, "respiratoryRate": 18, "temperature": 36.9, "systolicBp": 128, "diastolicBp": 80, "consciousness": "CONSCIOUSNESS_ALERT" }
+  },
+  {
+    "id": "PAT-1003",
+    "firstName": "Ali",
+    "lastName": "Gharbi",
+    "birthDate": "1946-12-05",
+    "sex": "M",
+    "cin": "00984512",
+    "bloodGroup": "B+",
+    "phone": "+216 71 552 019",
+    "email": "famille.gharbi@example.tn",
+    "address": { "street": "8 Rue Ibn Khaldoun", "city": "La Marsa", "postalCode": "2070" },
+    "location": { "lat": 36.8782, "lng": 10.3247 },
+    "emergencyContact": { "name": "Hichem Gharbi", "phone": "+216 98 741 236", "relation": "Fils" },
+    "cnam": {
+      "matricule": "1946120501/12",
+      "vignette": "VGN-120398",
+      "regime": "FILIERE_PUBLIQUE",
+      "dateFinDroits": "2028-12-31",
+      "apci": [{ "code": "APCI-19", "libelle": "Maladie d'Alzheimer et démences apparentées" }]
+    },
+    "allergies": ["Aspirine"],
+    "medicalHistory": ["Fracture du col du fémur (2023)", "Chutes répétées à domicile"],
+    "attendingDoctorId": "DOC-03",
+    "department": "GERIATRIE",
+    "pathologies": [
+      { "code": "G30.9", "label": "Maladie d'Alzheimer", "since": "2021-04-19" },
+      { "code": "R29.6", "label": "Chutes à répétition", "since": "2023-01-07" }
+    ],
+    "treatment": [
+      { "name": "Donépézil", "dosage": "10 mg", "frequency": "1 fois/jour (soir)" },
+      { "name": "Vitamine D3", "dosage": "100 000 UI", "frequency": "1 fois/3 mois" }
+    ],
+    "baseline": { "heartRate": 70, "spo2": 96, "respiratoryRate": 17, "temperature": 36.5, "systolicBp": 132, "diastolicBp": 78, "consciousness": "CONSCIOUSNESS_CONFUSED" }
+  },
+  {
+    "id": "PAT-1004",
+    "firstName": "Amira",
+    "lastName": "Jlassi",
+    "birthDate": "1990-05-30",
+    "sex": "F",
+    "cin": "09123456",
+    "bloodGroup": "AB+",
+    "phone": "+216 55 302 118",
+    "email": "amira.jlassi@example.tn",
+    "address": { "street": "3 Rue de Palestine", "city": "Tunis", "postalCode": "1002" },
+    "location": { "lat": 36.8188, "lng": 10.1798 },
+    "emergencyContact": { "name": "Karim Jlassi", "phone": "+216 55 870 431", "relation": "Frère" },
+    "cnam": {
+      "matricule": "1990053009/01",
+      "vignette": "VGN-903311",
+      "regime": "REMBOURSEMENT",
+      "dateFinDroits": "2028-03-31",
+      "apci": [{ "code": "APCI-03", "libelle": "Diabète insulino-dépendant" }]
+    },
+    "allergies": [],
+    "medicalHistory": ["Diabète de type 1 diagnostiqué en 2004"],
+    "attendingDoctorId": "DOC-05",
+    "department": "ENDOCRINOLOGIE",
+    "pathologies": [
+      { "code": "E10.9", "label": "Diabète de type 1", "since": "2004-10-01" }
+    ],
+    "treatment": [
+      { "name": "Insuline glargine", "dosage": "22 UI", "frequency": "1 fois/jour (soir)" },
+      { "name": "Insuline asparte", "dosage": "Selon glycémie", "frequency": "Avant chaque repas" }
+    ],
+    "baseline": { "heartRate": 74, "spo2": 98, "respiratoryRate": 14, "temperature": 36.7, "systolicBp": 118, "diastolicBp": 76, "consciousness": "CONSCIOUSNESS_ALERT" }
+  },
+  {
+    "id": "PAT-1005",
+    "firstName": "Youssef",
+    "lastName": "Hammami",
+    "birthDate": "1979-01-17",
+    "sex": "M",
+    "cin": "05547812",
+    "bloodGroup": "O-",
+    "phone": "+216 98 006 744",
+    "email": "y.hammami@example.tn",
+    "address": { "street": "27 Rue de Rome", "city": "Ben Arous", "postalCode": "2013" },
+    "location": { "lat": 36.7531, "lng": 10.2189 },
+    "emergencyContact": { "name": "Mouna Hammami", "phone": "+216 97 330 581", "relation": "Épouse" },
+    "cnam": {
+      "matricule": "1979011705/09",
+      "vignette": "VGN-450067",
+      "regime": "FILIERE_PRIVEE",
+      "dateFinDroits": "2026-06-30",
+      "apci": []
+    },
+    "allergies": ["Iode (produits de contraste)"],
+    "medicalHistory": ["Infarctus antérieur (2025), angioplastie + stent"],
+    "attendingDoctorId": "DOC-01",
+    "department": "CARDIOLOGIE",
+    "pathologies": [
+      { "code": "I25.2", "label": "Infarctus du myocarde ancien", "since": "2025-02-14" }
+    ],
+    "treatment": [
+      { "name": "Aspirine", "dosage": "75 mg", "frequency": "1 fois/jour" },
+      { "name": "Clopidogrel", "dosage": "75 mg", "frequency": "1 fois/jour" },
+      { "name": "Atorvastatine", "dosage": "80 mg", "frequency": "1 fois/jour" }
+    ],
+    "baseline": { "heartRate": 72, "spo2": 97, "respiratoryRate": 15, "temperature": 36.9, "systolicBp": 132, "diastolicBp": 84, "consciousness": "CONSCIOUSNESS_ALERT" }
+  },
+  {
+    "id": "PAT-1006",
+    "firstName": "Leila",
+    "lastName": "Mansour",
+    "birthDate": "1983-07-08",
+    "sex": "F",
+    "cin": "07230945",
+    "bloodGroup": "A-",
+    "phone": "+216 24 915 600",
+    "email": "leila.mansour@example.tn",
+    "address": { "street": "19 Rue du Lac Biwa", "city": "Les Berges du Lac", "postalCode": "1053" },
+    "location": { "lat": 36.8380, "lng": 10.2380 },
+    "emergencyContact": { "name": "Nizar Mansour", "phone": "+216 24 117 802", "relation": "Époux" },
+    "cnam": {
+      "matricule": "1983070802/05",
+      "vignette": "VGN-662914",
+      "regime": "FILIERE_PRIVEE",
+      "dateFinDroits": "2028-12-31",
+      "apci": [{ "code": "APCI-16", "libelle": "Insuffisance rénale chronique" }]
+    },
+    "allergies": [],
+    "medicalHistory": ["Hémodialyse 3 fois/semaine depuis 2022"],
+    "attendingDoctorId": "DOC-04",
+    "department": "NEPHROLOGIE",
+    "pathologies": [
+      { "code": "N18.5", "label": "Insuffisance rénale chronique stade 5", "since": "2022-03-03" }
+    ],
+    "treatment": [
+      { "name": "Époétine alfa", "dosage": "4000 UI", "frequency": "3 fois/semaine" },
+      { "name": "Carbonate de calcium", "dosage": "1 g", "frequency": "3 fois/jour" }
+    ],
+    "baseline": { "heartRate": 80, "spo2": 97, "respiratoryRate": 15, "temperature": 36.6, "systolicBp": 146, "diastolicBp": 90, "consciousness": "CONSCIOUSNESS_ALERT" }
+  }
+]

@@ -1,0 +1,282 @@
+"""
+Service 3 — Tableau de bord médical & consolidation de santé (GraphQL).
+Une seule requête agrège : dossier clinique (local), constantes vitales et alertes
+(gRPC télémétrie), rendez-vous et ordonnances (REST portail), interventions d'urgence
+(créées par l'orchestrateur).
+"""
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+enum Department { CARDIOLOGIE PNEUMOLOGIE GERIATRIE ENDOCRINOLOGIE NEPHROLOGIE }
+"Niveau de risque clinique calculé en temps réel par le score NEWS2"
+enum RiskLevel { LOW LOW_MEDIUM MEDIUM HIGH UNKNOWN }
+enum Severity { INFO WARNING CRITICAL }
+enum Consciousness { ALERT CONFUSED VOICE PAIN UNRESPONSIVE }
+enum CareType { CONSULTATION TELECONSULTATION HOSPITALISATION BIOLOGIE IMAGERIE URGENCE }
+enum CareGroupBy { TYPE MONTH YEAR }
+enum InterventionStatus { OPEN ACKNOWLEDGED }
+enum CoverageStatus { VERIFIED NOT_COVERED UNAVAILABLE }
+enum ResponseKind { AMBULANCE URGENT_TELECONSULTATION MANUAL }
+
+type Query {
+  "Filtrage dynamique par service hospitalier, pathologie (code CIM-10 ou libellé) ou niveau de risque"
+  patients(filter: PatientFilter): [Patient!]!
+  patient(id: ID!): Patient
+  interventions(status: InterventionStatus, limit: Int = 20): [Intervention!]!
+  "Vue gestionnaire : indicateurs agrégés par service hospitalier"
+  departmentStats: [DepartmentStats!]!
+}
+
+type Mutation {
+  "Appelée par l'orchestrateur à la fin du workflow d'urgence"
+  createIntervention(input: InterventionInput!): Intervention!
+  "Le médecin connecté (transmis par la gateway) prend en charge l'intervention"
+  acknowledgeIntervention(id: ID!): Intervention!
+  "Appelée par l'orchestrateur : attache la synthèse clinique IA à une fiche (trafic interne uniquement)"
+  attachAiSummary(id: ID!, input: AiSummaryInput!): Intervention!
+}
+
+type Subscription {
+  "Poussé à chaque création ou prise en charge d'une intervention (transport SSE)"
+  interventionChanged: Intervention!
+}
+
+input PatientFilter {
+  department: Department
+  pathology: String
+  riskLevels: [RiskLevel!]
+  search: String
+}
+
+type Patient {
+  id: ID!
+  firstName: String!
+  lastName: String!
+  fullName: String!
+  age: Int!
+  sex: String!
+  bloodGroup: String!
+  department: Department!
+  attendingDoctor: String
+  pathologies: [Pathology!]!
+  "Traitement en cours"
+  treatment: [Medication!]!
+  "Dernières constantes — résolu via gRPC GetSnapshot"
+  vitals: VitalSigns
+  "Score NEWS2 — résolu via gRPC GetSnapshot"
+  risk: RiskAssessment!
+  "Alertes récentes — résolu via gRPC ListAlerts (null + entrée dans errors si le service est indisponible)"
+  alerts(limit: Int = 5): [Alert!]
+  "Résolu via REST GET /appointments (null + entrée dans errors si le service est indisponible)"
+  appointments(upcoming: Boolean = true): [Appointment!]
+  "Résolu via REST GET /patients/{id}/prescriptions"
+  prescriptions(activeOnly: Boolean = false): [Prescription!]
+  "Historique de soins paginé"
+  careHistory(limit: Int = 10, offset: Int = 0, type: CareType): CareEventPage!
+  "Agrégation côté serveur : seuls les totaux transitent sur le réseau"
+  careSummary(groupBy: CareGroupBy!): [CareBucket!]!
+  interventions: [Intervention!]!
+  "Synthèse clinique générée à la demande par le service IA (Gemini, données pseudonymisées ; repli par règles)"
+  aiBriefing: AiSummary
+}
+
+enum AiSource { LLM RULES }
+
+type AiSummary {
+  text: String!
+  "P1 urgence vitale, P2 urgence relative, P3 non urgent"
+  priority: String!
+  actions: [String!]!
+  source: AiSource!
+  model: String
+  generatedAt: String!
+}
+
+input AiSummaryInput {
+  text: String!
+  priority: String!
+  actions: [String!]!
+  source: AiSource!
+  model: String
+  generatedAt: String!
+}
+
+type Pathology {
+  code: String!
+  label: String!
+  since: String
+}
+
+type Medication {
+  name: String!
+  dosage: String!
+  frequency: String!
+}
+
+type VitalSigns {
+  heartRate: Float
+  spo2: Float
+  respiratoryRate: Float
+  temperature: Float
+  systolicBp: Int
+  diastolicBp: Int
+  consciousness: Consciousness
+  measuredAt: String
+}
+
+type RiskAssessment {
+  news2: Int
+  level: RiskLevel!
+}
+
+type Alert {
+  id: ID!
+  type: String!
+  severity: Severity!
+  message: String!
+  news2: Int
+  at: String!
+}
+
+type Appointment {
+  id: ID!
+  doctorName: String
+  start: String!
+  reason: String!
+  mode: String!
+  status: String!
+  urgent: Boolean!
+}
+
+type Prescription {
+  id: ID!
+  doctorName: String
+  issuedAt: String!
+  validUntil: String!
+  status: String!
+  items: [PrescriptionItem!]!
+}
+
+type PrescriptionItem {
+  medication: String!
+  dosage: String!
+  frequency: String!
+  durationDays: Int
+}
+
+type CareEvent {
+  id: ID!
+  date: String!
+  type: CareType!
+  label: String!
+  department: Department!
+  cost: Float!
+}
+
+type CareEventPage {
+  total: Int!
+  items: [CareEvent!]!
+}
+
+type CareBucket {
+  key: String!
+  count: Int!
+  totalCost: Float!
+}
+
+type Coverage {
+  status: CoverageStatus!
+  regime: String
+  rate: Int
+  fullCoverage: Boolean
+  message: String
+}
+
+type EmergencyResponse {
+  kind: ResponseKind!
+  reference: String!
+  etaMinutes: Int
+  details: String
+}
+
+type CareSheet {
+  number: String!
+  totalAmount: Float!
+  cnamShare: Float!
+  signature: String
+}
+
+type Intervention {
+  id: ID!
+  workflowId: String!
+  patient: Patient!
+  status: InterventionStatus!
+  severity: Severity!
+  alertType: String!
+  alertMessage: String!
+  news2: Int!
+  vitalsAtAlert: VitalSigns
+  coverage: Coverage!
+  response: EmergencyResponse!
+  careSheet: CareSheet
+  "Ajoutée quelques secondes après la création par l'étape IA du workflow"
+  aiSummary: AiSummary
+  createdAt: String!
+  acknowledgedBy: String
+  acknowledgedAt: String
+}
+
+type DepartmentStats {
+  department: Department!
+  patients: Int!
+  highRisk: Int!
+  averageNews2: Float
+  openInterventions: Int!
+}
+
+input InterventionInput {
+  workflowId: String!
+  patientId: ID!
+  severity: Severity!
+  alertType: String!
+  alertMessage: String!
+  news2: Int!
+  vitalsAtAlert: VitalSignsInput
+  coverage: CoverageInput!
+  response: EmergencyResponseInput!
+  careSheet: CareSheetInput
+}
+
+input VitalSignsInput {
+  heartRate: Float
+  spo2: Float
+  respiratoryRate: Float
+  temperature: Float
+  systolicBp: Int
+  diastolicBp: Int
+}
+
+input CoverageInput {
+  status: CoverageStatus!
+  regime: String
+  rate: Int
+  fullCoverage: Boolean
+  message: String
+}
+
+input EmergencyResponseInput {
+  kind: ResponseKind!
+  reference: String!
+  etaMinutes: Int
+  details: String
+}
+
+input CareSheetInput {
+  number: String!
+  totalAmount: Float!
+  cnamShare: Float!
+  signature: String
+}

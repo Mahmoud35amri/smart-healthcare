@@ -1,0 +1,40 @@
+# Portail patient (REST), base « portal ».
+# Deux réplicas : le service est sans état (tout est en base), le Service répartit la charge entre les pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-rest
+spec:
+  selector: { app: portal-rest }
+  ports: [{ name: http, port: 8002 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-rest
+  labels: { app: portal-rest }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: portal-rest } }
+  template:
+    metadata: { labels: { app: portal-rest } }
+    spec:
+      shareProcessNamespace: true
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: portal-rest
+          image: smart-healthcare-portal-rest:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8002 }]
+          envFrom: [{ configMapRef: { name: otel } }]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: portal-rest }
+            - { name: PORT, value: "8002" }
+            - { name: AMBULANCE_TIME_SCALE, value: "6" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: smart-healthcare-env, key: PORTAL_DB_PASSWORD } } }
+            - { name: DATABASE_URL, value: "postgres://portal:$(DB_PASSWORD)@postgres:5432/portal" }
+          readinessProbe: { httpGet: { path: /health, port: 8002 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 8002 }, periodSeconds: 10, failureThreshold: 6 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

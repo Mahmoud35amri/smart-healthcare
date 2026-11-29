@@ -1,0 +1,32 @@
+# Client web (nginx) : NodePort 30088, ouvert sur http://localhost:8090 par kind-cluster.yaml.
+# nginx relaie /api vers http://gateway:3000, exactement comme sous docker compose.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: NodePort
+  selector: { app: web }
+  ports: [{ name: http, port: 80, nodePort: 30088 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: { app: web }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: web
+          image: smart-healthcare-web:latest
+          imagePullPolicy: Never
+          ports: [{ containerPort: 80 }]
+          readinessProbe: { httpGet: { path: /, port: 80 }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 80 }, periodSeconds: 10 }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
